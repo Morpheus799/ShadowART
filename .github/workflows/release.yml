@@ -1,0 +1,265 @@
+name: Build and Release ShadowART
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: "Force build and release even if VERSION_CODE did not increase"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    name: Check VERSION bump
+    runs-on: ubuntu-24.04
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      version_name: ${{ steps.check.outputs.version_name }}
+      version_code: ${{ steps.check.outputs.version_code }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compare VERSION_CODE against previous commit
+        id: check
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          FORCE_RELEASE: ${{ inputs.force_release }}
+        run: |
+          set -euo pipefail
+          CUR_NAME="$(python3 scripts/sync_version.py --print-name)"
+          CUR_CODE="$(python3 scripts/sync_version.py --print-code)"
+          echo "version_name=${CUR_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${CUR_CODE}" >> "$GITHUB_OUTPUT"
+
+          TAG_EXISTS=0
+          if git rev-parse -q --verify "refs/tags/${CUR_NAME}" >/dev/null; then
+            TAG_EXISTS=1
+          fi
+
+          SHOULD_RELEASE="false"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$FORCE_RELEASE" = "true" ] || [ "$TAG_EXISTS" = "0" ]; then
+              SHOULD_RELEASE="true"
+            fi
+          else
+            PREV_CODE=0
+            if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              if PREV_TXT="$(git show "${BEFORE_SHA}:VERSION" 2>/dev/null)"; then
+                PREV_CODE="$(printf '%s\n' "$PREV_TXT" | awk -F= '/^[[:space:]]*VERSION_CODE[[:space:]]*=/{gsub(/[[:space:]]/,"",$2); print $2; exit}')"
+                PREV_CODE="${PREV_CODE:-0}"
+              fi
+            fi
+            echo "Previous VERSION_CODE=${PREV_CODE}, Current VERSION_CODE=${CUR_CODE}, TagExists=${TAG_EXISTS}"
+            if [ "$CUR_CODE" -gt "$PREV_CODE" ] && [ "$TAG_EXISTS" = "0" ]; then
+              SHOULD_RELEASE="true"
+            fi
+          fi
+
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Decision: should_release=${SHOULD_RELEASE} (${CUR_NAME} / ${CUR_CODE})"
+
+  build-kernel:
+    name: Build ARM64 GKI (${{ matrix.kmi }})
+    needs: check-version
+    if: needs.check-version.outputs.should_release == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: true
+      matrix:
+        kmi: ["android15-6.6", "android16-6.12"]
+    container:
+      image: ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-20261202
+      options: --privileged
+    steps:
+      - name: Checkout ShadowART
+        uses: actions/checkout@v4
+
+      - name: Build 4KB variant (${{ matrix.kmi }})
+        env:
+          KMI: ${{ matrix.kmi }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+
+          KDIR_4K="${KDIR:-/opt/ddk/kdir/${KMI}}"
+          echo "=== Verifying 4K GKI config in ${KDIR_4K} ==="
+          grep -q '^CONFIG_ARM64_4K_PAGES=y$' "${KDIR_4K}/.config"
+          grep -q '^CONFIG_CFI_CLANG=y$' "${KDIR_4K}/.config"
+          grep -q '^CONFIG_MODVERSIONS=y$' "${KDIR_4K}/.config"
+          grep -q '^CONFIG_DEBUG_INFO_BTF=y$' "${KDIR_4K}/.config"
+          grep -q '^CONFIG_DEBUG_INFO_BTF_MODULES=y$' "${KDIR_4K}/.config"
+          grep -q '^CONFIG_KASAN_HW_TAGS=y$' "${KDIR_4K}/.config"
+          grep -q '^CONFIG_PAGE_PINNER=y$' "${KDIR_4K}/.config"
+          if [ "$KMI" = "android16-6.12" ]; then
+            grep -q '^CONFIG_CFI_ICALL_NORMALIZE_INTEGERS=y$' "${KDIR_4K}/.config"
+            grep -q '^CONFIG_EXTENDED_MODVERSIONS=y$' "${KDIR_4K}/.config"
+            grep -q '^CONFIG_BASIC_MODVERSIONS=y$' "${KDIR_4K}/.config"
+          fi
+
+          mkdir -p "build/${KMI}"
+          make -C "${KDIR_4K}" M="${GITHUB_WORKSPACE}/kernel" clean modules -j"$(nproc)"
+          cp kernel/shadowart.ko "build/${KMI}/shadowart_4k.ko"
+          llvm-strip --strip-debug "build/${KMI}/shadowart_4k.ko"
+          llvm-objcopy --remove-section=.BTF --remove-section=.BTF.base "build/${KMI}/shadowart_4k.ko" 2>/dev/null || true
+          ls -lh "build/${KMI}/shadowart_4k.ko"
+
+      - name: Prepare 16KB KDIR and build 16KB variant (${{ matrix.kmi }})
+        env:
+          KMI: ${{ matrix.kmi }}
+        run: |
+          set -euo pipefail
+          KDIR_4K="${KDIR:-/opt/ddk/kdir/${KMI}}"
+          KSRC="/opt/ddk/src/${KMI}"
+          KDIR_16K="/tmp/kdir-16k-${KMI}"
+          mkdir -p "${KDIR_16K}"
+
+          # Match KernelSU ddk-lkm.yml idempotent modpost patches for modules_prepare without Module.symvers
+          MODPOST="${KSRC}/scripts/mod/modpost.c"
+          sed -i -E 's/^([[:space:]]*)check_exports\(mod\);/\1\/\/ check_exports(mod);/' "$MODPOST"
+          sed -i -E 's/^([[:space:]]*)s->module = exp->module;/\1\/\/ s->module = exp->module;/' "$MODPOST"
+          sed -i 's/^static void check_exports(/static void __attribute__((unused)) check_exports(/' "$MODPOST"
+          sed -i 's/__version_ext_names\\") =\\n/__version_ext_names\\") = \\"\\"\\n/' "$MODPOST"
+
+          cp "${KDIR_4K}/.config" "${KDIR_16K}/.config"
+          "${KSRC}/scripts/config" --file "${KDIR_16K}/.config" \
+            -d LTO_CLANG -d LTO_CLANG_THIN -d LTO_CLANG_FULL -d THINLTO -e LTO_NONE \
+            -d ARM64_4K_PAGES -e ARM64_16K_PAGES \
+            -d ARM64_VA_BITS_39 -e ARM64_VA_BITS_47 \
+            -d INCREMENTAL_FS
+
+          if [ "$KMI" = "android16-6.12" ]; then
+            "${KSRC}/scripts/config" --file "${KDIR_16K}/.config" \
+              -e CFI_ICALL_NORMALIZE_INTEGERS \
+              --set-val PAGE_BLOCK_ORDER 7 \
+              --set-str LOCALVERSION "-16k"
+          fi
+
+          unset CLANG_PATH
+          make -C "${KSRC}" O="${KDIR_16K}" olddefconfig
+
+          echo "=== Verifying 16K GKI config in ${KDIR_16K} ==="
+          grep -q '^CONFIG_ARM64_16K_PAGES=y$' "${KDIR_16K}/.config"
+          grep -q '^CONFIG_ARM64_VA_BITS_47=y$' "${KDIR_16K}/.config"
+          grep -q '^CONFIG_CFI_CLANG=y$' "${KDIR_16K}/.config"
+          grep -q '^CONFIG_MODVERSIONS=y$' "${KDIR_16K}/.config"
+          grep -q '^CONFIG_DEBUG_INFO_BTF=y$' "${KDIR_16K}/.config"
+          grep -q '^CONFIG_DEBUG_INFO_BTF_MODULES=y$' "${KDIR_16K}/.config"
+          grep -q '^CONFIG_KASAN_HW_TAGS=y$' "${KDIR_16K}/.config"
+          grep -q '^CONFIG_PAGE_PINNER=y$' "${KDIR_16K}/.config"
+          if [ "$KMI" = "android16-6.12" ]; then
+            grep -q '^CONFIG_CFI_ICALL_NORMALIZE_INTEGERS=y$' "${KDIR_16K}/.config"
+            grep -q '^CONFIG_EXTENDED_MODVERSIONS=y$' "${KDIR_16K}/.config"
+            grep -q '^CONFIG_BASIC_MODVERSIONS=y$' "${KDIR_16K}/.config"
+          fi
+
+          make -C "${KSRC}" O="${KDIR_16K}" modules_prepare -j"$(nproc)"
+          make -C "${KDIR_16K}" M="${GITHUB_WORKSPACE}/kernel" KBUILD_MODPOST_WARN=1 clean modules -j"$(nproc)"
+
+          cp kernel/shadowart.ko "build/${KMI}/shadowart_16k.ko"
+          llvm-strip --strip-debug "build/${KMI}/shadowart_16k.ko"
+          llvm-objcopy --remove-section=.BTF --remove-section=.BTF.base "build/${KMI}/shadowart_16k.ko" 2>/dev/null || true
+          ls -lh "build/${KMI}/shadowart_16k.ko"
+
+      - name: Upload ${{ matrix.kmi }} .ko artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadowart-${{ matrix.kmi }}-ko
+          path: |
+            build/${{ matrix.kmi }}/shadowart_4k.ko
+            build/${{ matrix.kmi }}/shadowart_16k.ko
+          retention-days: 1
+
+  release:
+    name: Package, Tag, and Publish Release
+    needs: [check-version, build-kernel]
+    if: needs.check-version.outputs.should_release == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout ShadowART
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download android15-6.6 .ko artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: shadowart-android15-6.6-ko
+          path: build/android15-6.6
+
+      - name: Download android16-6.12 .ko artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: shadowart-android16-6.12-ko
+          path: build/android16-6.12
+
+      - name: Sync VERSION and package 6.6 and 6.12 ZIPs
+        run: |
+          set -euo pipefail
+          python3 scripts/sync_version.py
+          python3 scripts/pack_module.py --kmi android15-6.6 --ko-dir build/android15-6.6 --out-dir dist
+          python3 scripts/pack_module.py --kmi android16-6.12 --ko-dir build/android16-6.12 --out-dir dist
+          ls -lh dist/
+
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          VERSION_NAME: ${{ needs.check-version.outputs.version_name }}
+        run: |
+          python3 - << 'PY'
+          import os, pathlib, re
+
+          ver = os.environ["VERSION_NAME"]
+          cl = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8").strip()
+          pattern = rf"(?ms)^##\s+\[?{re.escape(ver)}\]?(?:\s|$).*?(?=^##\s+|\Z)"
+          m = re.search(pattern, cl)
+          notes = m.group(0).strip() if m else cl
+          pathlib.Path("dist/RELEASE_NOTES.md").write_text(notes + "\n", encoding="utf-8")
+          print(notes)
+          PY
+
+      - name: Create and push git tag
+        env:
+          VERSION_NAME: ${{ needs.check-version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git rev-parse -q --verify "refs/tags/${VERSION_NAME}" >/dev/null; then
+            git tag -a "${VERSION_NAME}" -m "Release ${VERSION_NAME}"
+            git push origin "refs/tags/${VERSION_NAME}"
+          fi
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ needs.check-version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          ZIP_66="dist/ShadowART-${VERSION_NAME}-android15-6.6.zip"
+          ZIP_612="dist/ShadowART-${VERSION_NAME}-android16-6.12.zip"
+          if gh release view "${VERSION_NAME}" >/dev/null 2>&1; then
+            gh release edit "${VERSION_NAME}" \
+              --title "ShadowART ${VERSION_NAME}" \
+              --notes-file dist/RELEASE_NOTES.md
+            gh release upload "${VERSION_NAME}" "${ZIP_66}" "${ZIP_612}" --clobber
+          else
+            gh release create "${VERSION_NAME}" \
+              "${ZIP_66}" "${ZIP_612}" \
+              --title "ShadowART ${VERSION_NAME}" \
+              --notes-file dist/RELEASE_NOTES.md
+          fi

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ShadowART</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-root">
+    <!-- Top App Bar -->
+    <header class="top-bar">
+      <div class="top-bar-content">
+        <div class="title-group">
+          <h1 class="screen-title" id="screenTitle">ShadowART</h1>
+          <span class="version-pill mono" id="versionPill">v1.0.0</span>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="btnRefresh" aria-label="刷新" title="刷新状态">
+            <svg viewBox="0 -960 960 960"><path d="M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Swipeable 3-Page Viewport -->
+    <div class="main-content" id="mainContent">
+      <div class="swipe-track" id="swipeTrack">
+
+        <!-- Page 0: 概览 -->
+        <section class="swipe-page" data-page="overview">
+          <div class="page-scroller">
+            <div class="dashboard-grid">
+              <!-- Hero Status Card -->
+              <div class="hero-card" id="heroCard">
+                <div class="hero-top">
+                  <span class="hero-status-pill" id="heroPill">
+                    <span class="status-dot"></span>
+                    <span id="loadBadgeText">读取中</span>
+                  </span>
+                  <div class="hero-actions">
+                    <button class="hero-action-btn" id="btnLoad" title="加载或重载内核模块">
+                      <svg viewBox="0 -960 960 960"><path d="M480-120q-150 0-255-105T120-480q0-150 105-255t255-105q8 0 17 .5t23 1.5v82q-14-2-23-2.5t-17-.5q-117 0-198.5 81.5T200-480q0 117 81.5 198.5T480-200q117 0 198.5-81.5T760-480q0-8-.5-17t-2.5-23h82q1 14 1.5 23t.5 17q0 150-105 255T480-120Zm-40-200v-320h80v320h-80Zm240-360v-80h-80v-80h80v-80h80v80h80v80h-80v80h-80Z"/></svg>
+                      <span>重载</span>
+                    </button>
+                    <button class="hero-action-btn danger" id="btnUnload" title="卸载内核模块">
+                      <svg viewBox="0 -960 960 960"><path d="M480-120q-75 0-140.5-28.5t-114-77q-48.5-48.5-77-114T120-480q0-75 28.5-140.5t77-114q48.5-48.5 114-77T480-840q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-480q0 75-28.5 140.5t-77 114q-48.5 48.5-114 77T480-120Zm0-80q117 0 198.5-81.5T760-480q0-117-81.5-198.5T480-760q-117 0-198.5 81.5T200-480q0 117 81.5 198.5T480-200Zm-160-240h320v-80H320v80Z"/></svg>
+                      <span>卸载</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="hero-content">
+                  <div class="hero-label" id="heroSubLabel">被动透明影子页内核模块</div>
+                  <div class="hero-value" id="heroTitle">等待连接</div>
+                  <div class="hero-meta mono" id="kernelInfo">正在读取内核状态...</div>
+                </div>
+              </div>
+
+              <!-- 2x2 Expressive Metrics -->
+              <div class="metrics-row">
+                <div class="metric-card">
+                  <div class="metric-value" id="stMms">-</div>
+                  <div class="metric-label">活跃受控进程</div>
+                  <div class="metric-icon-bg" aria-hidden="true">
+                    <svg viewBox="0 -960 960 960"><path d="M240-160q-33 0-56.5-23.5T160-240v-480q0-33 23.5-56.5T240-800h480q33 0 56.5 23.5T800-720v480q0 33-23.5 56.5T720-160H240Zm0-80h480v-480H240v480Zm80-80h320v-320H320v320Z"/></svg>
+                  </div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-value" id="stRules">-</div>
+                  <div class="metric-label">生效 UID 规则</div>
+                  <div class="metric-icon-bg" aria-hidden="true">
+                    <svg viewBox="0 -960 960 960"><path d="M480-80q-139-35-229.5-159.5T160-516v-244l320-120 320 120v244q0 152-90.5 276.5T480-80Z"/></svg>
+                  </div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-value" id="stReads">-</div>
+                  <div class="metric-label">读缺页模拟</div>
+                  <div class="metric-icon-bg" aria-hidden="true">
+                    <svg viewBox="0 -960 960 960"><path d="M480-320q75 0 127.5-52.5T660-500q0-75-52.5-127.5T480-680q-75 0-127.5 52.5T300-500q0 75 52.5 127.5T480-320Zm0-72q-45 0-76.5-31.5T372-500q0-45 31.5-76.5T480-608q45 0 76.5 31.5T588-500q0 45-31.5 76.5T480-392Zm0 192q-146 0-266-81.5T40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200Z"/></svg>
+                  </div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-value" id="stMprotect">-</div>
+                  <div class="metric-label">mprotect 拦截</div>
+                  <div class="metric-icon-bg" aria-hidden="true">
+                    <svg viewBox="0 -960 960 960"><path d="M240-80q-33 0-56.5-23.5T160-160v-400q0-33 23.5-56.5T240-640h40v-80q0-83 58.5-141.5T480-920q83 0 141.5 58.5T680-720v80h40q33 0 56.5 23.5T800-560v400q0 33-23.5 56.5T720-80H240Zm240-200q33 0 56.5-23.5T560-360q0-33-23.5-56.5T480-440q-33 0-56.5 23.5T400-360q0 33 23.5 56.5T480-280ZM360-640h240v-80q0-50-35-85t-85-35q-50 0-85 35t-35 85v80Z"/></svg>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Policy Distribution Bar -->
+              <div class="mode-stats-card">
+                <div class="section-head-row">
+                  <div class="card-title">作用域规则分布</div>
+                  <button class="text-action-btn" id="btnGoScope">管理作用域</button>
+                </div>
+                <div class="stats-bar-container" id="policyDistBar">
+                  <div class="bar-segment bar-policy-a" id="barPolicyA" style="width: 0%"></div>
+                  <div class="bar-segment bar-policy-b" id="barPolicyB" style="width: 0%"></div>
+                  <div class="bar-segment bar-policy-off" id="barPolicyOff" style="width: 0%"></div>
+                </div>
+                <div class="stats-legend">
+                  <div class="legend-item"><span class="legend-dot dot-policy-a"></span><span>策略 A：<strong id="cntPolicyA">0</strong></span></div>
+                  <div class="legend-item"><span class="legend-dot dot-policy-b"></span><span>策略 B：<strong id="cntPolicyB">0</strong></span></div>
+                  <div class="legend-item"><span class="legend-dot dot-policy-off"></span><span>显式关闭：<strong id="cntPolicyOff">0</strong></span></div>
+                </div>
+                <div class="user-summary-chips" id="overviewUserSummary"></div>
+              </div>
+
+              <!-- Runtime Info Card -->
+              <div class="info-card">
+                <div class="card-title">内核运行详情</div>
+                <div class="info-row"><span class="info-key">内核安全特性</span><span class="info-val" id="stCfiPage">-</span></div>
+                <div class="info-row"><span class="info-key">受保护动态库</span><span class="info-val" id="sumTargetSo">-</span></div>
+                <div class="info-row"><span class="info-key">默认策略</span><span class="info-val" id="sumDefault">-</span></div>
+                <div class="info-row"><span class="info-key">策略 B 双写（Store / mem）</span><span class="info-val" id="stStores">-</span></div>
+                <div class="info-row"><span class="info-key">策略 A 静默丢弃 / 跨VMA拒绝</span><span class="info-val" id="stDenies">-</span></div>
+                <div class="info-row"><span class="info-key">PTE_CONT 展开 / 未处理异常</span><span class="info-val" id="stContUnhandled">-</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Page 1: 作用域 -->
+        <section class="swipe-page" data-page="scope" inert>
+          <div class="page-scroller">
+            <div class="scope-layout">
+              <!-- Sticky Search & User Switcher -->
+              <div class="scope-sticky">
+                <div class="search-bar">
+                  <svg class="search-icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg>
+                  <input class="search-input" type="search" id="searchInput" placeholder="搜索应用名称、包名或 UID..." autocomplete="off">
+                  <button class="search-clear-btn" id="btnClearSearch" aria-label="清除搜索" hidden>
+                    <svg viewBox="0 -960 960 960"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>
+                  </button>
+                </div>
+
+                <!-- Android User Switcher -->
+                <div class="user-tabs" id="userTabs" role="tablist" aria-label="用户空间切换"></div>
+
+                <!-- Filter Bar -->
+                <div class="filter-bar">
+                  <div class="filter-chips">
+                    <button class="md-chip active" data-filter="all">全部</button>
+                    <button class="md-chip" data-filter="configured">已配置</button>
+                    <button class="md-chip" id="btnToggleSystem" aria-pressed="false">系统应用</button>
+                    <button class="md-chip help-chip" id="btnPolicyHelpScope">策略 A/B 区别</button>
+                  </div>
+                  <span class="count-text" id="appCount">0 个应用</span>
+                </div>
+              </div>
+
+              <!-- Per-User Expandable App Cards -->
+              <div class="app-list" id="appList">
+                <div class="empty-state">正在读取应用列表...</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Page 2: 设置 -->
+        <section class="swipe-page" data-page="settings" inert>
+          <div class="page-scroller">
+            <div class="config-container">
+              <!-- Quick Toggle Tiles (Hybrid Mount Style) -->
+              <div class="config-group">
+                <div class="group-section-title">核心开关</div>
+                <div class="options-grid">
+                  <button class="option-tile primary clickable" id="tileMaster">
+                    <div class="tile-top">
+                      <div class="tile-icon">
+                        <svg viewBox="0 -960 960 960"><path d="M480-120q-150 0-255-105T120-480q0-95 45-174t122-128l48 64q-62 40-98.5 103.5T200-480q0 117 81.5 198.5T480-200q117 0 198.5-81.5T760-480q0-71-36.5-134.5T625-718l48-64q77 49 122 128t45 174q0 150-105 255T480-120Zm-40-360v-360h80v360h-80Z"/></svg>
+                      </div>
+                      <span class="tile-state" id="tileMasterState">已开启</span>
+                    </div>
+                    <div class="tile-bottom">
+                      <div class="tile-label">全局总开关</div>
+                      <div class="tile-supporting-text">控制新启动进程的影子页拦截</div>
+                    </div>
+                  </button>
+
+                  <button class="option-tile secondary clickable" id="tileRootCross">
+                    <div class="tile-top">
+                      <div class="tile-icon">
+                        <svg viewBox="0 -960 960 960"><path d="M480-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM160-160v-112q0-34 17.5-62.5T224-378q62-31 126-46.5T480-440q66 0 130 15.5T736-378q29 15 46.5 43.5T800-272v112H160Z"/></svg>
+                      </div>
+                      <span class="tile-state" id="tileRootCrossState">允许</span>
+                    </div>
+                    <div class="tile-bottom">
+                      <div class="tile-label">Root 跨进程读</div>
+                      <div class="tile-supporting-text">外部 uid=0 读取返回影子页</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Default Strategy Card -->
+              <div class="config-group">
+                <div class="section-head-row group-head-pad">
+                  <div class="group-section-title no-pad">默认策略与目标库</div>
+                  <button class="text-action-btn" id="btnPolicyHelpSettings">查看策略 A/B 区别</button>
+                </div>
+                <div class="config-card">
+                  <div class="card-header">
+                    <div class="card-icon">
+                      <svg viewBox="0 -960 960 960"><path d="M480-80q-139-35-229.5-159.5T160-516v-244l320-120 320 120v244q0 152-90.5 276.5T480-80Zm0-84q104-33 172-132t68-220v-189l-240-90-240 90v189q0 121 68 220t172 132Z"/></svg>
+                    </div>
+                    <div class="card-text">
+                      <div class="card-title">未单独配置应用的默认策略</div>
+                      <div class="card-desc">修改后重启对应应用进程生效</div>
+                    </div>
+                  </div>
+                  <div class="strategy-selector three-col" id="defaultPolicySeg">
+                    <button class="strategy-option" data-val="off">
+                      <span class="opt-title">关闭</span>
+                      <span class="opt-sub">白名单模式</span>
+                    </button>
+                    <button class="strategy-option" data-val="a">
+                      <span class="opt-title">策略 A</span>
+                      <span class="opt-sub">静默丢弃</span>
+                    </button>
+                    <button class="strategy-option" data-val="b">
+                      <span class="opt-title">策略 B</span>
+                      <span class="opt-sub">双写隔离</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="config-card">
+                  <div class="card-header">
+                    <div class="card-icon">
+                      <svg viewBox="0 -960 960 960"><path d="M240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>
+                    </div>
+                    <div class="card-text">
+                      <div class="card-title">受保护动态库列表</div>
+                      <div class="card-desc">多个文件名使用英文逗号分隔（如 libart.so）</div>
+                    </div>
+                  </div>
+                  <div class="input-action-row">
+                    <input class="md-input mono" type="text" id="targetSoInput" placeholder="libart.so" autocomplete="off" spellcheck="false">
+                    <button class="btn-filled" id="btnSaveSo">保存</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Kernel Rules (Bindhosts Morphing Grouped List) -->
+              <div class="config-group">
+                <div class="section-head-row group-head-pad">
+                  <div class="group-section-title no-pad">内核当前生效 UID 规则</div>
+                  <button class="text-action-btn" id="btnSyncRules">立即同步</button>
+                </div>
+                <div class="grouped-list" id="kernelRulesList">
+                  <div class="list-item empty-list-item">当前无生效 UID 规则</div>
+                </div>
+              </div>
+
+              <!-- Logs Export & Viewer Card -->
+              <div class="config-group">
+                <div class="group-section-title">日志与诊断</div>
+                <div class="config-card">
+                  <div class="card-header">
+                    <div class="card-icon">
+                      <svg viewBox="0 -960 960 960"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>
+                    </div>
+                    <div class="card-text">
+                      <div class="card-title">运行日志</div>
+                      <div class="card-desc">包含 dmesg shadowart 记录、boot.log、配置与内核统计</div>
+                    </div>
+                  </div>
+                  <div class="card-actions-row">
+                    <button class="btn-tonal grow" id="btnViewLogs">查看日志</button>
+                    <button class="btn-filled grow" id="btnExportLogs">导出至下载目录</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- About Footer -->
+              <div class="about-footer">
+                <div>ShadowART <span class="mono" id="aboutVer">v1.0.0</span> · by e^iπ=-1</div>
+                <div class="about-sub" id="aboutSub">Android 15/16 GKI 6.6/6.12 Passive Execute-Only Shadow Page</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- MD3 Bottom Navigation Bar (Left Rail on >= 768px) -->
+    <nav class="bottom-nav" aria-label="主导航">
+      <button class="nav-tab active" data-page="overview" data-idx="0">
+        <div class="icon-container">
+          <svg class="icon-outline" viewBox="0 -960 960 960"><path d="M520-600v-240h320v240H520ZM120-440v-400h320v400H120Zm400 320v-400h320v400H520Zm-400 0v-240h320v240H120Zm80-400h160v-240H200v240Zm400 320h160v-240H600v240Zm0-480h160v-80H600v80ZM200-200h160v-80H200v80Z"/></svg>
+          <svg class="icon-filled" viewBox="0 -960 960 960"><path d="M520-600v-240h320v240H520ZM120-440v-400h320v400H120Zm400 320v-400h320v400H520Zm-400 0v-240h320v240H120Z"/></svg>
+        </div>
+        <span class="nav-label">概览</span>
+      </button>
+      <button class="nav-tab" data-page="scope" data-idx="1">
+        <div class="icon-container">
+          <svg class="icon-outline" viewBox="0 -960 960 960"><path d="M40-160v-112q0-34 17.5-62.5T104-378q62-31 126-46.5T360-440q66 0 130 15.5T616-378q29 15 46.5 43.5T680-272v112H40Zm720 0v-120q0-44-24.5-84.5T666-434q51 6 96 20.5t84 35.5q36 20 55 44.5t19 53.5v120H760ZM360-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Zm400-160q0 66-47 113t-113 47q-11 0-28-2.5t-28-5.5q27-32 41.5-71t14.5-81q0-42-14.5-81T544-792q14-5 28-6.5t28-1.5q66 0 113 47t47 113ZM120-240h480v-32q0-11-5.5-20T580-306q-54-27-109-40.5T360-360q-56 0-111 13.5T140-306q-9 5-14.5 14t-5.5 20v32Zm240-320q33 0 56.5-23.5T440-640q0-33-23.5-56.5T360-720q-33 0-56.5 23.5T280-640q0 33 23.5 56.5T360-560Z"/></svg>
+          <svg class="icon-filled" viewBox="0 -960 960 960"><path d="M40-160v-112q0-34 17.5-62.5T104-378q62-31 126-46.5T360-440q66 0 130 15.5T616-378q29 15 46.5 43.5T680-272v112H40Zm720 0v-120q0-44-24.5-84.5T666-434q51 6 96 20.5t84 35.5q36 20 55 44.5t19 53.5v120H760ZM360-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Zm400-160q0 66-47 113t-113 47q-11 0-28-2.5t-28-5.5q27-32 41.5-71t14.5-81q0-42-14.5-81T544-792q14-5 28-6.5t28-1.5q66 0 113 47t47 113Z"/></svg>
+        </div>
+        <span class="nav-label">作用域</span>
+      </button>
+      <button class="nav-tab" data-page="settings" data-idx="2">
+        <div class="icon-container">
+          <svg class="icon-outline" viewBox="0 -960 960 960"><path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Z"/></svg>
+          <svg class="icon-filled" viewBox="0 -960 960 960"><path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm112-260q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Z"/></svg>
+        </div>
+        <span class="nav-label">设置</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Policy A/B Comparison Dialog -->
+  <div class="dialog-scrim" id="policyDialog" hidden>
+    <div class="md-dialog" role="dialog" aria-modal="true" aria-labelledby="policyDialogTitle">
+      <div class="dialog-head">
+        <h3 class="dialog-title" id="policyDialogTitle">策略 A 与策略 B 的区别</h3>
+        <button class="icon-btn" data-close-dialog="policyDialog" aria-label="关闭">
+          <svg viewBox="0 -960 960 960"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="policy-explain-card mode-a">
+          <div class="policy-explain-head">
+            <span class="policy-badge mode-1">策略 A</span>
+            <span class="policy-explain-sub">静默丢弃修改</span>
+          </div>
+          <p class="policy-explain-text">应用启动后对受保护动态库的写入调用返回成功，且应用读回时能看到刚写入的数据，但修改不会落入实际执行页。可防止应用通过反 Hook 覆写清除已生效的 LSPosed Hook，同时阻止运行期再注入新的原生 Hook。隐藏效果覆盖只读校验、内存映射检查与“写入并读回”探测；若应用写入自定义指令并调用执行，会检测到执行结果未改变。</p>
+        </div>
+        <div class="policy-explain-card mode-b">
+          <div class="policy-explain-head">
+            <span class="policy-badge mode-2">策略 B</span>
+            <span class="policy-explain-sub">双写隔离</span>
+          </div>
+          <p class="policy-explain-text">允许应用或运行期原生插件在启动后写入受保护动态库，写入内容同时作用于读回副本与实际执行页。隐藏效果同时覆盖只读校验、内存映射检查与“写入、回读并执行”探测。</p>
+        </div>
+        <div class="policy-explain-note">
+          <div><strong>默认</strong>：跟随设置页中的全局默认策略。</div>
+          <div><strong>关闭</strong>：对该用户下的此应用不启用影子页拦截。</div>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn-filled" data-close-dialog="policyDialog">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log Viewer Dialog -->
+  <div class="dialog-scrim" id="logDialog" hidden>
+    <div class="md-dialog md-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="logDialogTitle">
+      <div class="dialog-head">
+        <h3 class="dialog-title" id="logDialogTitle">运行日志</h3>
+        <button class="icon-btn" data-close-dialog="logDialog" aria-label="关闭">
+          <svg viewBox="0 -960 960 960"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <pre class="log-viewer mono" id="logViewerPre">正在读取日志...</pre>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn-tonal" id="btnRefreshLogs">刷新</button>
+        <button class="btn-tonal" id="btnCopyLogs">复制</button>
+        <button class="btn-filled" id="btnExportLogsDialog">导出文件</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MD3 Snackbar -->
+  <div class="prompt-container" aria-live="polite">
+    <div class="prompt" id="toastBox">
+      <span class="prompt-text" id="toastText"></span>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

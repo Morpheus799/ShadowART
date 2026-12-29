@@ -1,0 +1,26 @@
+# Build & packaging outputs
+build/
+dist/
+*.ko
+*.zip
+*.o
+*.o.d
+*.mod
+*.mod.c
+*.mod.o
+*.cmd
+*.symvers
+*.order
+*.a
+*.so
+.tmp_versions/
+.cache.mk
+__pycache__/
+*.py[cod]
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.github/modernize/
